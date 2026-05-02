@@ -28,7 +28,7 @@ try {
 
         // Fetch Inventory Logic
         $inventory = [];
-        
+
         // Fetch Notes Inventory
         $inventoryQuery = "SELECT 
                             Denomination,
@@ -44,21 +44,23 @@ try {
 
         $inventoryMap = [];
         foreach ($inventoryRaw as $row) {
-            $val = (int)$row['Denomination'];
-            $totalMaster = (int)$row['TotalMaster'];
-            $payoutMaster = (int)$row['PayoutMaster'];
-            $rawRecycle = (int)$row['TotalRecycle'];
-            
+            $val = (int) $row['Denomination'];
+            $totalMaster = (int) $row['TotalMaster'];
+            $payoutMaster = (int) $row['PayoutMaster'];
+            $rawRecycle = (int) $row['TotalRecycle'];
+
             $recycleCount = max(0, $rawRecycle - $payoutMaster);
             $cashBox = $totalMaster;
             $totalNote = $cashBox + $recycleCount;
             $amount = $totalNote * $val;
-            
+
             $inventoryMap[$val] = [
                 'cashBox' => $cashBox,
+                'coinCount' => 0,
                 'recycleCount' => $recycleCount,
                 'totalNote' => $totalNote,
-                'amount' => $amount
+                'amount' => $amount,
+                'coinCountAmount' => 0
             ];
         }
 
@@ -69,10 +71,12 @@ try {
         $coinCount = $coinStmt->fetchColumn();
 
         $inventoryMap[1] = [
-            'cashBox' => (int)$coinCount,
+            'cashBox' => 0,
+            'coinCount' => (int) $coinCount,
             'recycleCount' => 0,
-            'totalNote' => (int)$coinCount,
-            'amount' => (int)$coinCount * 1
+            'totalNote' => (int) $coinCount,
+            'amount' => 0,
+            'coinCountAmount' => (int) $coinCount * 1
         ];
 
         echo json_encode([
@@ -99,11 +103,24 @@ try {
         $selectedValues = [];
         foreach ($routes as $routeData) {
             if (!empty($routeData['NoteValue'])) {
-                $selectedValues[] = (int)$routeData['NoteValue'];
+                $selectedValues[] = (int) $routeData['NoteValue'];
             }
         }
         if (count($selectedValues) !== count(array_unique($selectedValues))) {
             throw new Exception("Duplicate note values are not allowed.");
+        }
+
+        // Check all routes for the given KioskID. If ANY record has RecycleCount > 0, stop execution.
+        $checkStmt = $pdo->prepare("SELECT COUNT(*) FROM ps_note_routes WHERE KioskID = :kioskId AND RecycleCount > 0");
+        $checkStmt->execute([':kioskId' => $kioskId]);
+        $hasRecycleCount = $checkStmt->fetchColumn() > 0;
+
+        if ($hasRecycleCount) {
+            echo json_encode([
+                "status" => "ERROR",
+                "message" => "The cassettes are not empty, please empty the cassettes in order to update the denomination"
+            ]);
+            exit;
         }
 
         $pdo->beginTransaction();
@@ -121,7 +138,7 @@ try {
 
         foreach ($routes as $routeData) {
             $route = $routeData['route'] ?? null;
-            $noteValue = isset($routeData['NoteValue']) ? (int)$routeData['NoteValue'] : null;
+            $noteValue = isset($routeData['NoteValue']) ? (int) $routeData['NoteValue'] : null;
 
             if ($route !== null) {
                 $denomination = "0";
