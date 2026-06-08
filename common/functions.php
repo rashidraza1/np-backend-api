@@ -80,6 +80,31 @@ function vms_read_int(array $source, string $key, int $default = 0): int
     return array_key_exists($key, $source) ? (int) $source[$key] : $default;
 }
 
+function vms_read_bool_int(array $source, string $key, int $default = 0): int
+{
+    if (!array_key_exists($key, $source)) {
+        return $default;
+    }
+
+    $value = $source[$key];
+
+    if (is_bool($value)) {
+        return $value ? 1 : 0;
+    }
+
+    $value = strtolower(trim((string) $value));
+
+    if (in_array($value, ['1', 'true', 'yes', 'on'], true)) {
+        return 1;
+    }
+
+    if (in_array($value, ['0', 'false', 'no', 'off', ''], true)) {
+        return 0;
+    }
+
+    return $default;
+}
+
 function vms_read_page(array $source): int
 {
     $page = vms_read_int($source, 'page', 1);

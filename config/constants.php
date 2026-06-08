@@ -36,6 +36,8 @@ define('UPLOAD_BASE_DIR', dirname(__DIR__) . '/api/uploads');
 define('EMPLOYEE_UPLOAD_DIR', UPLOAD_BASE_DIR . '/employees');
 define('EMPLOYEE_UPLOAD_WEB_PATH', '/api/uploads/employees');
 define('EMPLOYEE_TEMPLATE_PATH', dirname(__DIR__) . '/api/assets/employee_upload_template.xlsx');
+define('VISITOR_UPLOAD_DIR', UPLOAD_BASE_DIR . '/visitors');
+define('VISITOR_UPLOAD_WEB_PATH', '/API/uploads/visitors');
 
 
 //declare(strict_types=1);

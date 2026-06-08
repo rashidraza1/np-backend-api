@@ -14,6 +14,15 @@ vms_try(function (): void {
     $branchId = vms_get_authenticated_branch_id(true);
 
     switch ($action) {
+        case 'server_time':
+            $rows = [[
+                'ServerDate' => date('Y-m-d'),
+                'ServerTime' => date('H:i'),
+                'ServerDateTime' => date('Y-m-d H:i:s'),
+            ]];
+            vms_send_success($rows, 'Server time loaded successfully.');
+            break;
+
         case 'counts':
             $tabKey = vms_read_string($_GET, 'tabKey', 'visitor-flow');
             $rows = vms_exec_procedure($db, 'CALL sp_vms_receptionist_dashboard_counts(?, ?, ?)', 'iis', [$companyId, $branchId, $tabKey]);
