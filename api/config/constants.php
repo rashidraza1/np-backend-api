@@ -7,7 +7,7 @@ define('APP_TIMEZONE', 'Asia/Dubai');
 
 defined('DB_HOST') || define('DB_HOST', '127.0.0.1');
 defined('DB_PORT') || define('DB_PORT', 3306);
-defined('DB_NAME') || define('DB_NAME', 'rsi_vms_1');
+defined('DB_NAME') || define('DB_NAME', 'rsi_vms_6');
 defined('DB_USER') || define('DB_USER', 'root');
 defined('DB_PASSWORD') || define('DB_PASSWORD', '');
 

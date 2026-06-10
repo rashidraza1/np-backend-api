@@ -49,7 +49,8 @@ try {
             'token' => $token,
             'data' => [
                 'username' => $username,
-                'userId' => $data['UserID']
+                'userId' => $data['UserID'],
+                'userType' => $data['UserType']
             ]
         ]);
     } else {
