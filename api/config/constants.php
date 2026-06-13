@@ -24,7 +24,7 @@ define('ALLOW_CREDENTIALS', true);
 date_default_timezone_set(APP_TIMEZONE);
 
 // // Webservice Configuration
-define('WS_BASE_URL', 'http://100.100.118.46/vms-survey-system-webservices/webservice/?');
+define('WS_BASE_URL', 'http://10.175.42.100/rsi-business-suite-backend/rsi-business-suite-webservices/webservice/?');
 define('WS_USERNAME', 'WebserviceUser');
 define('WS_PASSWORD', 'oqkq12345234'); // Using the one found in existing code, or user can change it
 

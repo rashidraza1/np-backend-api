@@ -176,12 +176,12 @@ function vms_ensure_directory(string $path): void
     }
 }
 
-function vms_resolve_public_upload_path(string $fileName): string
+function vms_resolve_public_upload_path(string $fileName, string $baseWebPath = EMPLOYEE_UPLOAD_WEB_PATH): string
 {
-    return rtrim(EMPLOYEE_UPLOAD_WEB_PATH, '/') . '/' . ltrim($fileName, '/');
+    return rtrim($baseWebPath, '/') . '/' . ltrim($fileName, '/');
 }
 
-function vms_save_uploaded_file(array $file, string $directory, string $prefix = 'emp_'): array
+function vms_save_uploaded_file(array $file, string $directory, string $prefix = 'emp_', string $baseWebPath = EMPLOYEE_UPLOAD_WEB_PATH): array
 {
     if (!isset($file['tmp_name']) || !is_uploaded_file($file['tmp_name'])) {
         vms_send_error('Valid uploaded file is required.');
@@ -202,7 +202,7 @@ function vms_save_uploaded_file(array $file, string $directory, string $prefix =
     return [
         'originalName' => $originalName,
         'storedName' => $uniqueName,
-        'webPath' => vms_resolve_public_upload_path($uniqueName),
+        'webPath' => vms_resolve_public_upload_path($uniqueName, $baseWebPath),
     ];
 }
 

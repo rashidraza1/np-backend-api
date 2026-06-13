@@ -8,20 +8,22 @@ vms_handle_preflight();
 
 vms_try(function (): void {
     $db = vms_get_db_connection();
-    $action = vms_get_action();
+    $search = vms_read_string($_GET, 'search', '');
 
-    if ($action !== 'list') {
-        vms_send_error('Unsupported action supplied.', 400);
+    if ($search !== '') {
+        $like = '%' . $search . '%';
+        $rows = vms_exec_procedure(
+            $db,
+            'SELECT TableID, CompanyNameEnglish FROM vms_companies WHERE IsActive = 1 AND CompanyNameEnglish LIKE ? ORDER BY CompanyNameEnglish ASC',
+            's',
+            [$like]
+        );
+    } else {
+        $rows = vms_exec_procedure(
+            $db,
+            'SELECT TableID, CompanyNameEnglish FROM vms_companies WHERE IsActive = 1 ORDER BY CompanyNameEnglish ASC'
+        );
     }
 
-    $statement = $db->prepare('SELECT TableID, CompanyCode, CompanyNameEnglish, CompanyNameArabic, IsActive FROM vms_companies WHERE IsActive = 1 ORDER BY CompanyNameEnglish ASC, TableID ASC');
-    $statement->execute();
-    $result = $statement->get_result();
-    $rows = $result instanceof mysqli_result ? $result->fetch_all(MYSQLI_ASSOC) : [];
-    if ($result instanceof mysqli_result) {
-        $result->free();
-    }
-    $statement->close();
-
-    vms_send_success($rows, 'Company options loaded successfully.', ['totalCount' => count($rows)]);
+    vms_send_success($rows, 'Companies loaded successfully.');
 });

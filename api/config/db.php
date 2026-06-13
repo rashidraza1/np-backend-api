@@ -1,6 +1,6 @@
 <?php
 const DB_HOST = 'localhost';
-const DB_NAME = 'rsi_vms_6';
+const DB_NAME = 'rsi_business_suite';
 const DB_USER = 'root';
 const DB_PASS = '';
 

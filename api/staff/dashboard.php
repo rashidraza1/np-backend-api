@@ -8,6 +8,7 @@ if (session_status() === PHP_SESSION_NONE) {
 $commonAuth = __DIR__ . '/../../common/auth.php';
 $commonDb = __DIR__ . '/../../common/db.php';
 $commonFunctions = __DIR__ . '/../../common/functions.php';
+$commonMailHelper = __DIR__ . '/../../common/vms_mail_helper.php';
 
 //session_start();
 
@@ -27,6 +28,9 @@ if (file_exists($commonDb)) {
 }
 if (file_exists($commonFunctions)) {
     require_once $commonFunctions;
+}
+if (file_exists($commonMailHelper)) {
+    require_once $commonMailHelper;
 }
 
 header('Content-Type: application/json; charset=utf-8');
@@ -78,6 +82,24 @@ function staff_require_session_value(string $key): string
     }
 
     return trim((string) $_SESSION[$key]);
+}
+
+
+function staff_format_time_for_email(string $value): string
+{
+    $value = trim($value);
+    if ($value === '') {
+        return '-';
+    }
+
+    foreach (['H:i:s', 'H:i'] as $format) {
+        $dt = DateTime::createFromFormat($format, $value);
+        if ($dt instanceof DateTime) {
+            return $dt->format('h:i A');
+        }
+    }
+
+    return $value;
 }
 
 function staff_get_host_context(): array
@@ -380,21 +402,69 @@ try {
                 isset($_GET['visitStatus']) ? trim((string) $_GET['visitStatus']) : '',
             ]);
 
+            $requestedVisitDate = isset($_GET['visitDate']) ? trim((string) $_GET['visitDate']) : '';
+            if ($requestedVisitDate !== '') {
+                $rows = array_values(array_filter($rows, static function (array $row) use ($requestedVisitDate): bool {
+                    $visitIso = trim((string) ($row['visitIso'] ?? $row['VisitDateTime'] ?? ''));
+                    if ($visitIso === '') {
+                        return false;
+                    }
+                    return strpos($visitIso, $requestedVisitDate) === 0;
+                }));
+            }
+
             $data = array_map(static function (array $row): array {
                 return [
-                    'visitId' => (string) ($row['visitId'] ?? ''),
-                    'visitIso' => (string) ($row['visitIso'] ?? ''),
-                    'visitorId' => (string) ($row['visitorId'] ?? ''),
-                    'visitorName' => (string) ($row['visitorName'] ?? ''),
-                    'visitorMobile' => (string) ($row['visitorMobile'] ?? ''),
-                    'visitorCompany' => (string) ($row['visitorCompany'] ?? ''),
-                    'visitorCategory' => (string) ($row['visitorCategory'] ?? ''),
-                    'status' => (string) ($row['status'] ?? ''),
-                    'purpose' => (string) ($row['purpose'] ?? ''),
+                    'visitId' => (string) ($row['visitId'] ?? $row['VisitID'] ?? ''),
+                    'visitIso' => (string) ($row['visitIso'] ?? $row['VisitDateTime'] ?? ''),
+                    'visitorId' => (string) ($row['visitorId'] ?? $row['VisitorID'] ?? ''),
+                    'visitorName' => (string) ($row['visitorName'] ?? $row['VisitorNameEnglish'] ?? ''),
+                    'visitorMobile' => (string) ($row['visitorMobile'] ?? $row['MobileNo'] ?? ''),
+                    'visitorCompany' => (string) ($row['visitorCompany'] ?? $row['CompanyNameEnglish'] ?? ''),
+                    'visitorCategory' => (string) ($row['visitorCategory'] ?? $row['VisitorCategoryNameEnglish'] ?? ''),
+                    'status' => (string) ($row['status'] ?? $row['CurrentVisitStatus'] ?? ''),
+                    'purpose' => (string) ($row['purpose'] ?? $row['VisitPurposeNameEnglish'] ?? ''),
+                    'visitorPhotoPath' => (string) ($row['visitorPhotoPath'] ?? $row['VisitorPhotoPath'] ?? $row['PhotoFilePath'] ?? ''),
+                    'visitorEmail' => (string) ($row['visitorEmail'] ?? $row['EmailAddress'] ?? ''),
+                    'nationality' => (string) ($row['nationality'] ?? $row['Nationality'] ?? ''),
+                    'emiratesIdNo' => (string) ($row['emiratesIdNo'] ?? $row['EmiratesIDNo'] ?? ''),
+                    'passportNo' => (string) ($row['passportNo'] ?? $row['PassportNo'] ?? ''),
+                    'departmentName' => (string) ($row['departmentName'] ?? $row['DepartmentNameEnglish'] ?? ''),
+                    'employeeName' => (string) ($row['employeeName'] ?? $row['EmployeeName'] ?? ''),
+                    'employeeCode' => (string) ($row['employeeCode'] ?? $row['EmployeeCode'] ?? ''),
+                    'employeeMobile' => (string) ($row['employeeMobile'] ?? $row['EmployeeMobileNo'] ?? ''),
+                    'approvalStatus' => (string) ($row['approvalStatus'] ?? $row['CurrentApprovalStatus'] ?? ''),
+                    'approvalRule' => (string) ($row['approvalRule'] ?? $row['ApprovalRule'] ?? ''),
+                    'badgeRequirement' => (string) ($row['badgeRequirement'] ?? $row['BadgeRequirement'] ?? ''),
+                    'inviteChannel' => (string) ($row['inviteChannel'] ?? $row['InviteChannel'] ?? ''),
+                    'numberOfVisitors' => (string) ($row['numberOfVisitors'] ?? $row['NumberOfVisitors'] ?? ''),
+                    'expectedVisitDurationInHrs' => (string) ($row['expectedVisitDurationInHrs'] ?? $row['ExpectedVisitDurationInHrs'] ?? ''),
+                    'notes' => (string) ($row['notes'] ?? $row['ReceptionNotes'] ?? ''),
+                    'checkInDateTime' => (string) ($row['checkInDateTime'] ?? $row['CheckInDateTime'] ?? ''),
+                    'checkOutDateTime' => (string) ($row['checkOutDateTime'] ?? $row['CheckOutDateTime'] ?? ''),
+                    'badgeNo' => (string) ($row['badgeNo'] ?? $row['BadgeNo'] ?? ''),
+                    'vehicleEntering' => (string) ($row['vehicleEntering'] ?? $row['VehicleEntering'] ?? ''),
+                    'vehicleCity' => (string) ($row['vehicleCity'] ?? $row['VehicleCity'] ?? ''),
+                    'vehiclePlateNo' => (string) ($row['vehiclePlateNo'] ?? $row['VehiclePlateNo'] ?? ''),
                 ];
             }, $rows);
 
             staff_json_response(true, $data);
+            break;
+
+        case 'visitDetails':
+            $visitId = staff_read_string($_GET, 'visitId');
+            if ($visitId === '') {
+                throw new RuntimeException('Visit ID is required.');
+            }
+
+            $rows = staff_call_procedure('sp_vms_receptionist_visit_details', [
+                (int) $visitId,
+                $hostContext['companyId'],
+                $hostContext['branchId'],
+            ]);
+
+            staff_json_response(true, $rows);
             break;
 
         case 'createInvitation':
@@ -434,8 +504,8 @@ try {
                     'VisitPurposeNameEnglish',
                     staff_read_string($payload, 'visitPurposeId')
                 ),
-                staff_read_string($payload, 'approvalRule'),
-                staff_read_string($payload, 'badgeRequired'),
+                'Approval Not Required',
+                'Badge Required',
                 staff_read_string($payload, 'inviteChannel'),
                 staff_read_string($payload, 'vehicleEntering'),
                 staff_read_string($payload, 'vehicleCity'),
@@ -447,10 +517,42 @@ try {
             ]);
 
             $row = $rows[0] ?? [];
+            $responseMessage = (string) ($row['message'] ?? 'Invitation created successfully.');
+
+            $approvalRuleValue = 'Approval Not Required';
+            $inviteChannel = staff_read_string($payload, 'inviteChannel');
+            $shouldEmailImmediately = strcasecmp($approvalRuleValue, 'Approval Not Required') === 0
+                && strcasecmp($inviteChannel, 'Email') === 0;
+
+            if ($shouldEmailImmediately && function_exists('vms_send_visit_invitation_email')) {
+                $mailDb = staff_get_db();
+                $visitIdValue = (string) ($row['visitId'] ?? $row['VisitID'] ?? $row['TableID'] ?? '');
+                if ($visitIdValue === '') {
+                    throw new RuntimeException('Visit ID is missing. Unable to send invitation email.');
+                }
+
+                $companyNameForEmail = vms_mail_lookup_company_name($mailDb, $hostContext['companyId']);
+                $branchNameForEmail = vms_mail_lookup_branch_name($mailDb, $hostContext['branchId']);
+
+                vms_send_visit_invitation_email($mailDb, [
+                    'visitor_email' => staff_read_string($payload, 'emailAddress'),
+                    'visitor_name' => staff_read_string($payload, 'visitorName'),
+                    'visit_date' => date('d M Y', strtotime(staff_read_string($payload, 'visitDate'))),
+                    'visit_time' => staff_format_time_for_email(staff_read_string($payload, 'visitTime')),
+                    'company_name' => $companyNameForEmail !== '' ? $companyNameForEmail : $hostContext['companyName'],
+                    'branch_name' => $branchNameForEmail !== '' ? $branchNameForEmail : $hostContext['branchName'],
+                    'host_name' => $hostContext['employeeName'],
+                    'visit_id' => $visitIdValue,
+                    'qr_value' => $visitIdValue,
+                ]);
+
+                $responseMessage = 'Invitation created and emailed successfully.';
+            }
+
             staff_json_response(true, [
-                'visitId' => (string) ($row['visitId'] ?? ''),
+                'visitId' => (string) ($row['visitId'] ?? $row['VisitID'] ?? $row['TableID'] ?? ''),
                 'invitationCode' => (string) ($row['invitationCode'] ?? ''),
-                'message' => (string) ($row['message'] ?? 'Invitation created successfully.'),
+                'message' => $responseMessage,
             ]);
             break;
 

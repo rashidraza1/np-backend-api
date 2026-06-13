@@ -5,7 +5,7 @@ define('APP_TIMEZONE', 'Asia/Dubai');
 
 define('DB_HOST', '127.0.0.1');
 define('DB_PORT', 3306);
-define('DB_NAME', 'rsi_vms_6');
+define('DB_NAME', 'rsi_business_suite');
 define('DB_USER', 'root');
 define('DB_PASSWORD', '');
 

@@ -3,6 +3,9 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/../../common/db.php';
 require_once __DIR__ . '/../../common/functions.php';
+if (file_exists(__DIR__ . '/../../common/vms_mail_helper.php')) {
+    require_once __DIR__ . '/../../common/vms_mail_helper.php';
+}
 
 vms_handle_preflight();
 
@@ -39,6 +42,25 @@ function self_registration_optional_email(array $request, string $key): string
     if ($value !== '' && filter_var($value, FILTER_VALIDATE_EMAIL) === false) {
         vms_send_error('Enter a valid email address.');
     }
+    return $value;
+}
+
+
+function self_registration_format_time_for_email(string $value): string
+{
+    $value = trim($value);
+    if ($value === '') {
+        return '-';
+    }
+
+    $formats = ['H:i:s', 'H:i'];
+    foreach ($formats as $format) {
+        $dt = DateTime::createFromFormat($format, $value);
+        if ($dt instanceof DateTime) {
+            return $dt->format('h:i A');
+        }
+    }
+
     return $value;
 }
 
@@ -111,7 +133,10 @@ vms_try(function (): void {
         case 'submit':
             $visitorName = self_registration_required_string($request, 'VisitorNameEnglish', 'Full Name is required.');
             $mobileNo = vms_numeric_only(self_registration_required_string($request, 'MobileNo', 'Mobile Number is required.'));
-            $emailAddress = self_registration_optional_email($request, 'EmailAddress');
+            $emailAddress = self_registration_required_string($request, 'EmailAddress', 'Email Address is required.');
+            if (filter_var($emailAddress, FILTER_VALIDATE_EMAIL) === false) {
+                vms_send_error('Enter a valid email address.');
+            }
             $emiratesIdNo = vms_numeric_only(vms_read_string($request, 'EmiratesIDNo'));
             $passportNo = vms_read_string($request, 'PassportNo');
             $companyNameEnglish = self_registration_required_string($request, 'CompanyNameEnglish', 'Company Name is required.');
@@ -124,7 +149,7 @@ vms_try(function (): void {
             $visitPurposeId = vms_read_int($request, 'VisitPurposeID');
             $visitDate = self_registration_required_string($request, 'VisitDate', 'Visit Date is required.');
             $visitTime = self_registration_required_string($request, 'VisitTime', 'Visit Time is required.');
-            $approvalRule = vms_read_string($request, 'ApprovalRule', 'Approval Required');
+            $approvalRule = 'Approval Not Required';
             $badgeRequirement = vms_read_string($request, 'BadgeRequirement', 'Badge Required');
             $vehicleEntering = vms_read_string($request, 'VehicleEntering', 'No');
             $vehicleCity = vms_read_string($request, 'VehicleCity');
@@ -180,6 +205,7 @@ vms_try(function (): void {
             }
 
             $resolvedHost = $hostRows[0];
+            $hostName = (string) ($resolvedHost['EmployeeName'] ?? $resolvedHost['DisplayLabel'] ?? $resolvedHost['NameEnglish'] ?? '');
             $employeeId = (int) ($resolvedHost['EmployeeID'] ?? $resolvedHost['TableID'] ?? 0);
             $departmentId = (int) ($resolvedHost['DepartmentID'] ?? $departmentId);
 
@@ -287,6 +313,23 @@ vms_try(function (): void {
                 );
             }
 
+            if (function_exists('vms_send_visit_invitation_email')) {
+                $companyNameForEmail = vms_mail_lookup_company_name($db, $companyId);
+                $branchNameForEmail = vms_mail_lookup_branch_name($db, $branchId);
+
+                vms_send_visit_invitation_email($db, [
+                    'visitor_email' => $emailAddress,
+                    'visitor_name' => $visitorName,
+                    'visit_date' => $visitDateObject->format('d M Y'),
+                    'visit_time' => self_registration_format_time_for_email($visitTime),
+                    'company_name' => $companyNameForEmail !== '' ? $companyNameForEmail : $companyNameEnglish,
+                    'branch_name' => $branchNameForEmail !== '' ? $branchNameForEmail : '',
+                    'host_name' => $hostName !== '' ? $hostName : vms_mail_lookup_employee_name($db, $employeeId),
+                    'visit_id' => (string) $visitId,
+                    'qr_value' => (string) $visitId,
+                ]);
+            }
+
             vms_send_success([
                 [
                     'VisitorID' => $visitorId,
@@ -295,7 +338,7 @@ vms_try(function (): void {
                     'CurrentApprovalStatus' => $savedVisit['CurrentApprovalStatus'] ?? 'Pending',
                     'CurrentVisitStatus' => $savedVisit['CurrentVisitStatus'] ?? 'Pending Approval',
                 ],
-            ], 'Self registration submitted successfully.');
+            ], 'Self registration submitted successfully and invitation emailed.');
             break;
 
         default:
